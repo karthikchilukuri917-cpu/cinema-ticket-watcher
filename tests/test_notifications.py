@@ -1,5 +1,7 @@
 from unittest.mock import Mock, patch
 
+import pytest
+
 from app.notifications import (
     build_message,
     notify,
@@ -45,7 +47,7 @@ def test_notify_does_nothing_for_empty_changes():
         mock_send.assert_not_called()
 
 
-def test_notify_does_nothing_without_configuration():
+def test_notify_raises_without_configuration():
 
     with patch.dict(
         "os.environ",
@@ -57,15 +59,16 @@ def test_notify_does_nothing_without_configuration():
             "app.notifications.send_telegram_message"
         ) as mock_send:
 
-            notify(
-                {
-                    "PVR": {
-                        "19:30": {
-                            "current_tickets": 4,
+            with pytest.raises(RuntimeError):
+                notify(
+                    {
+                        "PVR": {
+                            "19:30": {
+                                "current_tickets": 4,
+                            }
                         }
                     }
-                }
-            )
+                )
 
             mock_send.assert_not_called()
 

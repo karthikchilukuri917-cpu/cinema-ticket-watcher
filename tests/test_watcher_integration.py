@@ -11,11 +11,7 @@ from app.watcher import run_monitor
 def create_watch():
     return Watch(
         movie="Resident Evil",
-        target_date=date(
-            2026,
-            9,
-            18,
-        ),
+        target_date=date(2027, 9, 18),
         city="Hyderabad",
         cinemas=["PVR"],
     )
@@ -198,11 +194,7 @@ def test_watcher_does_not_repeat_notification():
 def test_watcher_notifies_when_show_becomes_available():
     watch = Watch(
         movie="Resident Evil",
-        target_date=date(
-            2026,
-            9,
-            18,
-        ),
+        target_date=date(2027, 9, 18),
         city="Hyderabad",
         cinemas=["PVR"],
     )
@@ -276,11 +268,7 @@ def test_watcher_notifies_when_show_becomes_available():
 def test_watcher_notifies_for_all_available_shows():
     watch = Watch(
         movie="Resident Evil",
-        target_date=date(
-            2026,
-            9,
-            18,
-        ),
+        target_date=date(2027, 9, 18),
         city="Hyderabad",
         cinemas=["PVR"],
     )

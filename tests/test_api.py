@@ -115,7 +115,7 @@ class FakeScheduler:
             "session-123": {
                 "movie": "Resident Evil",
                 "cinema": "PVR",
-                "show_date": "2026-09-18",
+                "show_date": "2027-09-18",
                 "show_time": "19:30",
                 "status": "AVAILABLE",
                 "available_tickets": 5,
@@ -230,7 +230,7 @@ def test_create_watch_starts_scheduler(
         "/watches",
         json={
             "movie": "Resident Evil",
-            "target_date": "2026-09-18",
+            "target_date": "2027-09-18",
             "city": "Hyderabad",
             "cinemas": ["PVR"],
         },
@@ -243,7 +243,7 @@ def test_create_watch_starts_scheduler(
     watch_id = data["id"]
 
     assert data["movie"] == "Resident Evil"
-    assert data["target_date"] == "2026-09-18"
+    assert data["target_date"] == "2027-09-18"
     assert data["city"] == "Hyderabad"
     assert data["cinemas"] == ["PVR"]
     assert data["active"] is True
@@ -288,7 +288,7 @@ def test_create_watch_rolls_back_when_scheduler_fails(
         "/watches",
         json={
             "movie": "Resident Evil",
-            "target_date": "2026-09-18",
+            "target_date": "2027-09-18",
             "city": "Hyderabad",
             "cinemas": ["PVR"],
         },
@@ -313,11 +313,7 @@ def test_list_watches(
         "watch-1",
         Watch(
             movie="Resident Evil",
-            target_date=date(
-                2026,
-                9,
-                18,
-            ),
+            target_date=date(2027, 9, 18),
             city="Hyderabad",
             cinemas=["PVR"],
         ),
@@ -335,7 +331,7 @@ def test_list_watches(
 
     assert data[0]["id"] == "watch-1"
     assert data[0]["movie"] == "Resident Evil"
-    assert data[0]["target_date"] == "2026-09-18"
+    assert data[0]["target_date"] == "2027-09-18"
     assert data[0]["city"] == "Hyderabad"
     assert data[0]["cinemas"] == ["PVR"]
     assert data[0]["active"] is True
@@ -353,11 +349,7 @@ def test_get_watch(
         "watch-123",
         Watch(
             movie="Resident Evil",
-            target_date=date(
-                2026,
-                9,
-                18,
-            ),
+            target_date=date(2027, 9, 18),
             city="Hyderabad",
             cinemas=["PVR"],
         ),
@@ -374,7 +366,7 @@ def test_get_watch(
     assert data["id"] == "watch-123"
     assert data["movie"] == "Resident Evil"
     assert data["target_date"] == (
-        "2026-09-18"
+        "2027-09-18"
     )
     assert data["city"] == "Hyderabad"
     assert data["cinemas"] == ["PVR"]
@@ -393,11 +385,7 @@ def test_get_watch_status_returns_availability(
         "watch-123",
         Watch(
             movie="Resident Evil",
-            target_date=date(
-                2026,
-                9,
-                18,
-            ),
+            target_date=date(2027, 9, 18),
             city="Hyderabad",
             cinemas=["PVR"],
         ),
@@ -423,7 +411,7 @@ def test_get_watch_status_returns_availability(
         "session-123": {
             "movie": "Resident Evil",
             "cinema": "PVR",
-            "show_date": "2026-09-18",
+            "show_date": "2027-09-18",
             "show_time": "19:30",
             "status": "AVAILABLE",
             "available_tickets": 5,
@@ -464,11 +452,7 @@ def test_get_watch_history_returns_empty_history(
         "watch-history-empty",
         Watch(
             movie="Resident Evil",
-            target_date=date(
-                2026,
-                9,
-                18,
-            ),
+            target_date=date(2027, 9, 18),
             city="Hyderabad",
             cinemas=["PVR"],
         ),
@@ -497,11 +481,7 @@ def test_get_watch_history_returns_events(
         "watch-history-1",
         Watch(
             movie="Resident Evil",
-            target_date=date(
-                2026,
-                9,
-                18,
-            ),
+            target_date=date(2027, 9, 18),
             city="Hyderabad",
             cinemas=["PVR"],
         ),
@@ -619,11 +599,7 @@ def test_pause_watch(
         "watch-1",
         Watch(
             movie="Resident Evil",
-            target_date=date(
-                2026,
-                9,
-                18,
-            ),
+            target_date=date(2027, 9, 18),
             city="Hyderabad",
             cinemas=["PVR"],
         ),
@@ -669,11 +645,7 @@ def test_resume_watch(
         "watch-1",
         Watch(
             movie="Resident Evil",
-            target_date=date(
-                2026,
-                9,
-                18,
-            ),
+            target_date=date(2027, 9, 18),
             city="Hyderabad",
             cinemas=["PVR"],
             active=False,
@@ -716,11 +688,7 @@ def test_delete_watch_stops_runner(
         "watch-1",
         Watch(
             movie="Resident Evil",
-            target_date=date(
-                2026,
-                9,
-                18,
-            ),
+            target_date=date(2027, 9, 18),
             city="Hyderabad",
             cinemas=["PVR"],
         ),
@@ -813,11 +781,7 @@ def test_update_watch(
         "watch-1",
         Watch(
             movie="Resident Evil",
-            target_date=date(
-                2026,
-                9,
-                18,
-            ),
+            target_date=date(2027, 9, 18),
             city="Hyderabad",
             cinemas=["PVR"],
         ),
@@ -831,7 +795,7 @@ def test_update_watch(
         "/watches/watch-1",
         json={
             "movie": "Resident Evil",
-            "target_date": "2026-09-19",
+            "target_date": "2027-09-19",
             "city": "Hyderabad",
             "cinemas": ["AMB Cinemas"],
         },
@@ -843,7 +807,7 @@ def test_update_watch(
 
     assert data["id"] == "watch-1"
     assert data["movie"] == "Resident Evil"
-    assert data["target_date"] == "2026-09-19"
+    assert data["target_date"] == "2027-09-19"
     assert data["city"] == "Hyderabad"
     assert data["cinemas"] == [
         "AMB Cinemas"
@@ -858,7 +822,7 @@ def test_update_watch(
     assert stored is not None
     assert stored.movie == "Resident Evil"
     assert stored.target_date == date(
-        2026,
+        2027,
         9,
         19,
     )
@@ -876,7 +840,7 @@ def test_update_unknown_watch_returns_404(
         "/watches/unknown",
         json={
             "movie": "Resident Evil",
-            "target_date": "2026-09-19",
+            "target_date": "2027-09-19",
             "city": "Hyderabad",
             "cinemas": ["PVR"],
         },

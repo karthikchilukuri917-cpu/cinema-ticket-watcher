@@ -75,7 +75,7 @@ def create_watch():
     return Watch(
         movie="Resident Evil",
         target_date=date(
-            2026,
+            2027,
             9,
             18,
         ),
@@ -177,7 +177,7 @@ def test_full_bookmyshow_to_notification_pipeline():
     assert (
         parser.calls[0]["show_date"]
         == date(
-            2026,
+            2027,
             9,
             18,
         )

@@ -129,7 +129,7 @@ def create_watch(
     return Watch(
         movie="Resident Evil",
         target_date=date(
-            2026,
+            2027,
             9,
             18,
         ),
@@ -891,3 +891,36 @@ def test_complete_watch_lifecycle(
         )
         >= 2
     )
+def test_expired_watch_cannot_be_resumed_by_service(
+    tmp_path,
+    monkeypatch,
+):
+    import pytest
+    import app.watch_manager as manager_module
+
+    service, manager, scheduler = (
+        create_test_service(tmp_path)
+    )
+
+    manager.create_watch(
+        "expired-watch",
+        create_watch(active=False),
+    )
+
+    monkeypatch.setattr(
+        manager_module,
+        "is_watch_expired",
+        lambda target_date: True,
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="Expired watches cannot be resumed",
+    ):
+        service.resume_watch("expired-watch")
+
+    stored = manager.get_watch("expired-watch")
+
+    assert stored.active is False
+    assert stored.completed is True
+    assert "expired-watch" not in scheduler.started_watch_ids

@@ -52,9 +52,19 @@ export async function getCinemas(city) {
   return request(`/cinemas/${encodeURIComponent(city)}`);
 }
 
-export async function getMovies(city, targetDate) {
+export async function getMovies(city, targetDate, query = "") {
+  const params = new URLSearchParams();
+
+  if (query.trim()) {
+    params.set("q", query.trim());
+  }
+
+  const queryString = params.toString();
+
   return request(
-    `/movies/${encodeURIComponent(city)}/${encodeURIComponent(targetDate)}`,
+    `/movies/${encodeURIComponent(city)}/${encodeURIComponent(targetDate)}${
+      queryString ? `?${queryString}` : ""
+    }`,
   );
 }
 

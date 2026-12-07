@@ -70,6 +70,8 @@ def send_telegram_message(
 ) -> None:
     """
     Send one message through the Telegram Bot API.
+
+    Raises an exception if Telegram delivery fails.
     """
 
     url = TELEGRAM_API_URL.format(
@@ -87,25 +89,33 @@ def send_telegram_message(
 
     response.raise_for_status()
 
-    result = response.json()
+    try:
+        result = response.json()
+
+    except ValueError:
+        raise RuntimeError(
+            "Telegram returned an invalid response."
+        ) from None
 
     if not result.get("ok"):
 
         raise RuntimeError(
-            f"Telegram API rejected the message: "
-            f"{result}"
+            "Telegram API rejected the message."
         )
 
 
 def notify(
     changes: Dict,
-) -> None:
+) -> bool:
     """
     Send availability changes to Telegram.
+
+    Returns True only when delivery succeeds.
+    Raises RuntimeError when delivery fails.
     """
 
     if not changes:
-        return
+        return True
 
     bot_token = os.getenv(
         "TELEGRAM_BOT_TOKEN"
@@ -121,7 +131,9 @@ def notify(
             "TELEGRAM_BOT_TOKEN is not configured."
         )
 
-        return
+        raise RuntimeError(
+            "Telegram bot token is not configured."
+        )
 
     if not chat_id:
 
@@ -129,7 +141,9 @@ def notify(
             "TELEGRAM_CHAT_ID is not configured."
         )
 
-        return
+        raise RuntimeError(
+            "Telegram chat ID is not configured."
+        )
 
     message = build_message(
         changes
@@ -147,12 +161,26 @@ def notify(
             "Telegram notification sent successfully."
         )
 
-    except (
-        requests.RequestException,
-        RuntimeError,
-    ) as error:
+        return True
+
+    except requests.RequestException as error:
+
+        # Never log the exception itself.
+        # Requests exceptions may contain the bot token in the URL.
 
         logger.error(
-            "Failed to send Telegram notification: %s",
-            error,
+            "Telegram delivery failed. Error type: %s",
+            type(error).__name__,
         )
+
+        raise RuntimeError(
+            "Telegram notification delivery failed."
+        ) from None
+
+    except RuntimeError:
+
+        logger.error(
+            "Telegram API rejected or failed the notification."
+        )
+
+        raise

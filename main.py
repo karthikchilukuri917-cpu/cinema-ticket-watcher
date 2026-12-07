@@ -9,7 +9,9 @@ from app.logging_config import configure_logging
 from app.notifications import notify
 from app.source_factory import create_source
 from app.watch_manager import WatchManager
-from app.watch_repository import WatchRepository
+from app.postgres_watch_repository import (
+    PostgreSQLWatchRepository,
+)
 from app.watch_runner import WatchRunner
 from app.watch_scheduler import WatchScheduler
 
@@ -18,18 +20,11 @@ logger = logging.getLogger(__name__)
 
 
 def create_runner_factory():
-    """
-    Create the factory used by WatchScheduler.
 
-    Each watch gets its own WatchRunner while sharing
-    the configured cinema source factory and
-    notification handler.
-    """
     source_name = get_source_name()
 
-    def runner_factory(
-        watch_id: str,
-    ) -> WatchRunner:
+    def runner_factory(watch_id: str) -> WatchRunner:
+
         return WatchRunner(
             watch_id=watch_id,
             source_factory=lambda watch: (
@@ -42,18 +37,15 @@ def create_runner_factory():
 
 
 def main() -> None:
-    """
-    Start the multi-watch cinema ticket monitoring system.
-    """
+
     configure_logging()
 
     max_cycles = get_max_cycles()
 
-    logger.info(
-        "Starting Cinema Ticket Watcher."
-    )
+    logger.info("Starting Cinema Ticket Watcher.")
 
-    repository = WatchRepository()
+    # Use PostgreSQL for watch records.
+    repository = PostgreSQLWatchRepository()
 
     manager = WatchManager(
         repository=repository,
@@ -69,9 +61,7 @@ def main() -> None:
     )
 
     if not started:
-        logger.warning(
-            "No active watches found."
-        )
+        logger.warning("No active watches found.")
         return
 
     logger.info(
@@ -86,17 +76,13 @@ def main() -> None:
 
     except KeyboardInterrupt:
 
-        logger.info(
-            "Shutdown requested."
-        )
+        logger.info("Shutdown requested.")
 
     finally:
 
         scheduler.stop_all()
 
-        logger.info(
-            "All watches stopped."
-        )
+        logger.info("All watches stopped.")
 
 
 if __name__ == "__main__":

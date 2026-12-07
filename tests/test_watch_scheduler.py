@@ -1,6 +1,8 @@
 import time
+from datetime import date
 from pathlib import Path
 
+import app.watch_scheduler as scheduler_module
 from app.models import Watch
 from app.watch_manager import WatchManager
 from app.watch_repository import WatchRepository
@@ -15,7 +17,7 @@ def make_watch(
 
     return Watch(
         movie=movie,
-        target_date=date(2026, 9, 18),
+        target_date=date(2027, 9, 18),
         city="Hyderabad",
         cinemas=["PVR"],
     )
@@ -405,3 +407,128 @@ def test_running_watch_ids(
     }
 
     scheduler.stop_all()
+
+
+def test_expired_watch_is_marked_completed(
+    tmp_path,
+    monkeypatch,
+):
+    (
+        scheduler,
+        manager,
+        runners,
+    ) = make_scheduler(tmp_path)
+
+    monkeypatch.setattr(
+        scheduler_module,
+        "is_watch_expired",
+        lambda target_date: True,
+    )
+
+    manager.create_watch(
+        "expired-watch",
+        make_watch(),
+    )
+
+    assert scheduler.start_watch(
+        "expired-watch"
+    ) is False
+
+    # Second attempt must also be rejected.
+    assert scheduler.start_watch(
+        "expired-watch"
+    ) is False
+    assert runners == {}
+
+    stored = manager.get_watch(
+        "expired-watch"
+    )
+    assert stored.active is False
+    assert stored.completed is True
+
+
+def test_running_watch_is_completed_when_it_expires(
+    tmp_path,
+    monkeypatch,
+):
+    (
+        scheduler,
+        manager,
+        runners,
+    ) = make_scheduler(tmp_path)
+
+    manager.create_watch(
+        "watch-1",
+        make_watch(),
+    )
+
+    calls = 0
+
+    def fake_expiry_check(target_date):
+        nonlocal calls
+        calls += 1
+        # Watch is valid when starting.
+        # It expires before the runner finishes.
+        return calls >= 2
+
+    monkeypatch.setattr(
+        scheduler_module,
+        "is_watch_expired",
+        fake_expiry_check,
+    )
+
+    started = scheduler.start_watch(
+        "watch-1"
+    )
+    assert started is True
+    assert wait_until_running(
+        scheduler,
+        "watch-1",
+    )
+
+    scheduler.stop_watch(
+        "watch-1"
+    )
+
+    stored = manager.get_watch(
+        "watch-1"
+    )
+    assert stored is not None
+    assert stored.active is False
+    assert stored.completed is True
+
+
+def test_start_all_marks_expired_watches_completed(
+    tmp_path,
+    monkeypatch,
+):
+    (
+        scheduler,
+        manager,
+        runners,
+    ) = make_scheduler(tmp_path)
+
+    monkeypatch.setattr(
+        scheduler_module,
+        "is_watch_expired",
+        lambda target_date: True,
+    )
+
+    manager.create_watch(
+        "expired-watch",
+        make_watch(),
+    )
+
+    started = scheduler.start_all()
+
+    # Expired watches must not be restarted.
+    assert started == []
+    assert runners == {}
+
+    # Expiry must be persisted.
+    stored = manager.get_watch(
+        "expired-watch"
+    )
+    assert stored is not None
+    assert stored.active is False
+    assert stored.completed is True

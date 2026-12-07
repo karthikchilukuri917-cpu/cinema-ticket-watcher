@@ -20,7 +20,7 @@ from app.config import (
     get_max_cycles,
     get_source_name,
 )
-from app.models import Watch
+from app.models import Watch, validate_watch_target_date
 from app.runtime import watch_service
 
 
@@ -37,6 +37,9 @@ async def lifespan(app: FastAPI):
 
     watch_service.scheduler.start_all(
         max_cycles=max_cycles,
+    )
+    watch_service.scheduler.start_supervisor(
+        check_interval=10,
     )
 
     try:
@@ -425,6 +428,11 @@ def get_cinemas(city: str):
             status_code=404,
             detail=str(error),
         ) from error
+    except RuntimeError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=str(error),
+        ) from error
 
     return {
         "city": city,
@@ -448,6 +456,7 @@ def get_cinemas(city: str):
 def get_movies(
     city: str,
     target_date: date,
+    q: str | None = None,
 ):
     city = city.strip()
 
@@ -466,6 +475,14 @@ def get_movies(
     stored_movies = catalogue.list_by_city(city)
 
     if stored_movies:
+        movies = stored_movies
+        if q and q.strip():
+            search_query = q.strip().casefold()
+            movies = [
+                movie
+                for movie in movies
+                if search_query in movie["title"].casefold()
+            ]
         return [
             {
                 "title": movie["title"],
@@ -476,7 +493,7 @@ def get_movies(
                 "language": movie["language"],
                 "dimension": movie["dimension"],
             }
-            for movie in stored_movies
+            for movie in movies[:10]
         ]
 
     # -------------------------------------------------
@@ -497,6 +514,15 @@ def get_movies(
             detail=str(error),
         ) from error
 
+    movies = result.movies
+    if q and q.strip():
+        search_query = q.strip().casefold()
+        movies = [
+            movie
+            for movie in movies
+            if search_query in movie.title.casefold()
+        ]
+
     return [
         {
             "title": movie.title,
@@ -507,7 +533,7 @@ def get_movies(
             "language": movie.language,
             "dimension": movie.dimension,
         }
-        for movie in result.movies
+        for movie in movies[:10]
     ]
 
 
@@ -523,6 +549,10 @@ def create_watch(
     watch_id = uuid4().hex
 
     try:
+
+        validate_watch_target_date(
+            request.target_date
+        )
 
         watch = Watch(
             movie=request.movie,
@@ -700,6 +730,10 @@ def update_watch(
     )
 
     try:
+
+        validate_watch_target_date(
+            updated.target_date
+        )
 
         saved = watch_service.update_watch(
             watch_id=watch_id,

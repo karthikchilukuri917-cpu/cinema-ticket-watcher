@@ -1,6 +1,6 @@
 from typing import List
 
-from app.models import Watch
+from app.models import Watch, is_watch_expired
 from app.watch_repository import (
     WatchRecord,
     WatchRepository,
@@ -117,6 +117,12 @@ class WatchManager:
         if watch.completed:
             raise ValueError(
                 "Completed watches cannot be resumed"
+            )
+
+        if is_watch_expired(watch.target_date):
+            self.complete_watch(watch_id)
+            raise ValueError(
+                "Expired watches cannot be resumed."
             )
 
         if watch.active:

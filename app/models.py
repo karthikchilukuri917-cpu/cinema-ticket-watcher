@@ -3,6 +3,21 @@ from datetime import date
 from typing import List
 
 
+def validate_watch_target_date(target_date: date) -> None:
+    """Reject watch dates earlier than today's date in India."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    today = datetime.now(
+        ZoneInfo("Asia/Kolkata")
+    ).date()
+
+    if target_date < today:
+        raise ValueError(
+            "Target date cannot be in the past."
+        )
+
+
 @dataclass
 class Cinema:
     """
@@ -18,24 +33,17 @@ class Cinema:
         self.city = self.city.strip()
 
         if not self.name:
-            raise ValueError(
-                "Cinema name cannot be empty."
-            )
+            raise ValueError("Cinema name cannot be empty.")
 
         if not self.city:
-            raise ValueError(
-                "Cinema city cannot be empty."
-            )
+            raise ValueError("Cinema city cannot be empty.")
 
         if self.venue_id is not None:
             self.venue_id = self.venue_id.strip()
 
     @property
     def identity(self) -> str:
-        """
-        Return the most stable identity available.
-        """
-
+        """Return the most stable identity available."""
         if self.venue_id:
             return self.venue_id
 
@@ -46,9 +54,6 @@ class Cinema:
 class Watch:
     """
     Represents one cinema ticket availability watch.
-
-    A watch monitors whether tickets become available for
-    a movie on a specific date, city, and set of cinemas.
     """
 
     movie: str
@@ -61,19 +66,13 @@ class Watch:
 
     def __post_init__(self) -> None:
         if not self.movie.strip():
-            raise ValueError(
-                "Movie name cannot be empty."
-            )
+            raise ValueError("Movie name cannot be empty.")
 
         if not self.city.strip():
-            raise ValueError(
-                "City cannot be empty."
-            )
+            raise ValueError("City cannot be empty.")
 
         if not self.cinemas:
-            raise ValueError(
-                "At least one cinema is required."
-            )
+            raise ValueError("At least one cinema is required.")
 
         self.movie = self.movie.strip()
         self.city = self.city.strip()
@@ -111,12 +110,7 @@ class Show:
 
     @property
     def identity(self) -> str:
-        """
-        Return a stable identity for this show.
-
-        Prefer the source-provided ID when available.
-        """
-
+        """Return a stable identity for this show."""
         if self.source_id:
             return self.source_id
 
@@ -126,3 +120,14 @@ class Show:
             f"{self.show_date.isoformat()}|"
             f"{self.show_time}"
         )
+
+
+def is_watch_expired(target_date: date) -> bool:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    today = datetime.now(
+        ZoneInfo("Asia/Kolkata")
+    ).date()
+
+    return target_date < today

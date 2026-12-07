@@ -8,7 +8,7 @@ from app.watch_repository import WatchRepository
 def create_watch() -> Watch:
     return Watch(
         movie="Resident Evil",
-        target_date=date(2026, 9, 18),
+        target_date=date(2027, 9, 18),
         city="Hyderabad",
         cinemas=["PVR"],
     )
@@ -315,3 +315,40 @@ def test_empty_watch_id_is_rejected(tmp_path):
         assert False
     except ValueError as error:
         assert "Watch ID cannot be empty" in str(error)
+def test_expired_watch_cannot_be_resumed(
+    tmp_path,
+    monkeypatch,
+):
+    import app.watch_manager as manager_module
+
+    repository = WatchRepository(
+        tmp_path / "watches.json"
+    )
+
+    manager = WatchManager(repository)
+
+    manager.create_watch(
+        "expired-watch",
+        create_watch(),
+    )
+
+    manager.pause_watch("expired-watch")
+
+    monkeypatch.setattr(
+        manager_module,
+        "is_watch_expired",
+        lambda target_date: True,
+    )
+
+    import pytest
+
+    with pytest.raises(
+        ValueError,
+        match="Expired watches cannot be resumed",
+    ):
+        manager.resume_watch("expired-watch")
+
+    stored = manager.get_watch("expired-watch")
+
+    assert stored.active is False
+    assert stored.completed is True

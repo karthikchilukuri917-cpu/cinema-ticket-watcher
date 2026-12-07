@@ -221,9 +221,8 @@ def test_notify_does_nothing_for_empty_changes(
     notify({})
 
 
-def test_notify_does_not_send_without_bot_token(
+def test_notify_raises_without_bot_token(
     monkeypatch,
-    caplog,
 ):
     monkeypatch.delenv(
         "TELEGRAM_BOT_TOKEN",
@@ -245,25 +244,20 @@ def test_notify_does_not_send_without_bot_token(
         fail_if_called,
     )
 
-    notify(
-        {
-            "PVR": {
-                "19:30": {
-                    "current_tickets": 5,
+    with pytest.raises(RuntimeError):
+        notify(
+            {
+                "PVR": {
+                    "19:30": {
+                        "current_tickets": 5,
+                    }
                 }
             }
-        }
-    )
-
-    assert (
-        "TELEGRAM_BOT_TOKEN is not configured."
-        in caplog.text
-    )
+        )
 
 
-def test_notify_does_not_send_without_chat_id(
+def test_notify_raises_without_chat_id(
     monkeypatch,
-    caplog,
 ):
     monkeypatch.setenv(
         "TELEGRAM_BOT_TOKEN",
@@ -285,20 +279,16 @@ def test_notify_does_not_send_without_chat_id(
         fail_if_called,
     )
 
-    notify(
-        {
-            "PVR": {
-                "19:30": {
-                    "current_tickets": 5,
+    with pytest.raises(RuntimeError):
+        notify(
+            {
+                "PVR": {
+                    "19:30": {
+                        "current_tickets": 5,
+                    }
                 }
             }
-        }
-    )
-
-    assert (
-        "TELEGRAM_CHAT_ID is not configured."
-        in caplog.text
-    )
+        )
 
 
 def test_notify_sends_message(
@@ -394,17 +384,23 @@ def test_notify_handles_telegram_request_failure(
         fake_send,
     )
 
-    notify(
-        {
-            "PVR": {
-                "19:30": {
-                    "current_tickets": 5,
+    with pytest.raises(RuntimeError) as exc_info:
+        notify(
+            {
+                "PVR": {
+                    "19:30": {
+                        "current_tickets": 5,
+                    }
                 }
             }
-        }
+        )
+
+    assert (
+        str(exc_info.value)
+        == "Telegram notification delivery failed."
     )
 
     assert (
-        "Failed to send Telegram notification"
+        "Telegram delivery failed."
         in caplog.text
     )

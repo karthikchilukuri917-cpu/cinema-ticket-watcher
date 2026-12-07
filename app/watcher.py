@@ -16,7 +16,11 @@ from app.config import (
     get_normal_interval,
 )
 from app.events import should_notify
-from app.models import Show, Watch
+from app.models import (
+    Show,
+    Watch,
+    is_watch_expired,
+)
 from app.normalizer import normalize_availability
 from app.sources.result import SourceResult, SourceStatus
 
@@ -173,8 +177,31 @@ def run_monitor(
     max_cycles: int | None = None,
     stop_event: threading.Event | None = None,
 ) -> bool:
+    """
+    Monitor ticket availability for a movie.
 
-    previous_state = load_state()
+    Returns True only when tickets are detected and
+    the notification callback completes successfully.
+
+    Returns False when monitoring stops for another reason.
+    """
+
+    # --------------------------------------------------
+    # 1. Load previous state safely.
+    # --------------------------------------------------
+
+    try:
+
+        previous_state = load_state()
+
+    except Exception:
+
+        logger.error(
+            "Failed to load previous monitoring state.",
+            exc_info=True,
+        )
+
+        return False
 
     cycle = 0
 
@@ -188,14 +215,29 @@ def run_monitor(
 
         while True:
 
+            # Stop if requested by the scheduler.
             if (
                 stop_event is not None
                 and stop_event.is_set()
             ):
+
                 logger.info(
                     "Monitor stopped by scheduler for %s.",
                     watch.movie,
                 )
+
+                break
+
+            # Automatically stop expired watches.
+            if is_watch_expired(watch.target_date):
+
+                logger.info(
+                    "Watch expired for %s. Target date: %s. "
+                    "Stopping monitoring.",
+                    watch.movie,
+                    watch.target_date,
+                )
+
                 break
 
             cycle += 1
@@ -221,7 +263,7 @@ def run_monitor(
             )
 
             # --------------------------------------------------
-            # 1. Fetch source data.
+            # 2. Fetch source data.
             # --------------------------------------------------
 
             try:
@@ -231,8 +273,8 @@ def run_monitor(
             except Exception as error:
 
                 logger.error(
-                    "Cinema source failed: %s",
-                    error,
+                    "Cinema source failed. Error type: %s",
+                    type(error).__name__,
                 )
 
                 logger.info(
@@ -243,6 +285,7 @@ def run_monitor(
                     max_cycles is not None
                     and cycle >= max_cycles
                 ):
+
                     break
 
                 if _wait_for_interval(
@@ -250,12 +293,13 @@ def run_monitor(
                     stop_event,
                     watch,
                 ):
+
                     break
 
                 continue
 
             # --------------------------------------------------
-            # 2. Validate source result.
+            # 3. Validate source result.
             # --------------------------------------------------
 
             if not isinstance(
@@ -271,6 +315,7 @@ def run_monitor(
                     max_cycles is not None
                     and cycle >= max_cycles
                 ):
+
                     break
 
                 if _wait_for_interval(
@@ -278,6 +323,7 @@ def run_monitor(
                     stop_event,
                     watch,
                 ):
+
                     break
 
                 continue
@@ -295,7 +341,7 @@ def run_monitor(
                 )
 
             # --------------------------------------------------
-            # 3. Handle source failure.
+            # 4. Handle source failure.
             # --------------------------------------------------
 
             if result.status in {
@@ -312,6 +358,7 @@ def run_monitor(
                     max_cycles is not None
                     and cycle >= max_cycles
                 ):
+
                     break
 
                 if _wait_for_interval(
@@ -319,12 +366,13 @@ def run_monitor(
                     stop_event,
                     watch,
                 ):
+
                     break
 
                 continue
 
             # --------------------------------------------------
-            # 4. Handle no shows.
+            # 5. Handle no shows.
             # --------------------------------------------------
 
             if result.status == SourceStatus.NO_SHOWS:
@@ -336,16 +384,26 @@ def run_monitor(
 
                 current_state = {}
 
-                save_state(
-                    current_state
-                )
+                try:
 
-                previous_state = current_state
+                    save_state(
+                        current_state
+                    )
+
+                    previous_state = current_state
+
+                except Exception:
+
+                    logger.error(
+                        "Failed to save empty monitoring state.",
+                        exc_info=True,
+                    )
 
                 if (
                     max_cycles is not None
                     and cycle >= max_cycles
                 ):
+
                     break
 
                 if _wait_for_interval(
@@ -353,12 +411,13 @@ def run_monitor(
                     stop_event,
                     watch,
                 ):
+
                     break
 
                 continue
 
             # --------------------------------------------------
-            # 5. Normalize.
+            # 6. Normalize source data.
             # --------------------------------------------------
 
             try:
@@ -372,14 +431,16 @@ def run_monitor(
             except Exception as error:
 
                 logger.error(
-                    "Failed to normalize source data: %s",
-                    error,
+                    "Failed to normalize source data. "
+                    "Error type: %s",
+                    type(error).__name__,
                 )
 
                 if (
                     max_cycles is not None
                     and cycle >= max_cycles
                 ):
+
                     break
 
                 if _wait_for_interval(
@@ -387,6 +448,7 @@ def run_monitor(
                     stop_event,
                     watch,
                 ):
+
                     break
 
                 continue
@@ -397,7 +459,7 @@ def run_monitor(
             )
 
             # --------------------------------------------------
-            # 6. All normalized shows are relevant.
+            # 7. All normalized shows are relevant.
             # --------------------------------------------------
 
             matching_shows = shows
@@ -408,7 +470,7 @@ def run_monitor(
             )
 
             # --------------------------------------------------
-            # 7. Detect availability changes.
+            # 8. Detect availability changes.
             # --------------------------------------------------
 
             changes = detect_changes(
@@ -428,58 +490,70 @@ def run_monitor(
 
                 except Exception as error:
 
+                    # CRITICAL FIX:
+                    # Do not update previous_state.
+                    # Do not save current_state.
+                    # This allows the same availability change
+                    # to be detected and notified again.
+
                     logger.error(
-                        "Notification failed: %s",
-                        error,
+                        "Notification failed. Error type: %s",
+                        type(error).__name__,
                     )
 
-                    # Do NOT stop the watcher when notification
-                    # fails. The tickets are available, but the
-                    # notification system needs another chance.
-                    changes = {}
-
-                else:
-
-                    # --------------------------------------------------
-                    # Tickets have been detected and the notification
-                    # was successfully handed off.
-                    #
-                    # This watch is now complete.
-                    # --------------------------------------------------
-
-                    logger.info(
-                        "Tickets became available for %s. "
-                        "Watch completed; stopping monitor.",
-                        watch.movie,
+                    logger.warning(
+                        "Previous state preserved. "
+                        "Notification will be retried."
                     )
 
-                    current_state = shows_to_state(
-                        matching_shows
+                    if (
+                        max_cycles is not None
+                        and cycle >= max_cycles
+                    ):
+
+                        break
+
+                    if _wait_for_interval(
+                        interval,
+                        stop_event,
+                        watch,
+                    ):
+
+                        break
+
+                    continue
+
+                # --------------------------------------------------
+                # Notification succeeded.
+                # Complete this watch.
+                # --------------------------------------------------
+
+                logger.info(
+                    "Tickets became available for %s. "
+                    "Watch completed; stopping monitor.",
+                    watch.movie,
+                )
+
+                current_state = shows_to_state(
+                    matching_shows
+                )
+
+                try:
+
+                    save_state(
+                        current_state
                     )
 
-                    try:
+                    previous_state = current_state
 
-                        save_state(
-                            current_state
-                        )
+                except Exception:
 
-                        previous_state = current_state
+                    logger.error(
+                        "Failed to save final state.",
+                        exc_info=True,
+                    )
 
-                    except Exception as error:
-
-                        logger.error(
-                            "Failed to save final state.",
-                            exc_info=error,
-                        )
-
-                    # --------------------------------------------------
-                    # IMPORTANT:
-                    #
-                    # Tell WatchRunner / WatchScheduler that this
-                    # monitor completed because tickets were found.
-                    # --------------------------------------------------
-
-                    return True
+                return True
 
             else:
 
@@ -488,7 +562,7 @@ def run_monitor(
                 )
 
             # --------------------------------------------------
-            # 8. Save successful state.
+            # 9. Save successful state.
             # --------------------------------------------------
 
             current_state = shows_to_state(
@@ -509,7 +583,7 @@ def run_monitor(
 
                 previous_state = current_state
 
-            except Exception as error:
+            except Exception:
 
                 logger.error(
                     "Failed to save state.",
@@ -517,7 +591,7 @@ def run_monitor(
                 )
 
             # --------------------------------------------------
-            # 9. Stop condition.
+            # 10. Stop condition.
             # --------------------------------------------------
 
             if (
@@ -541,6 +615,7 @@ def run_monitor(
                 stop_event,
                 watch,
             ):
+
                 break
 
     except KeyboardInterrupt:
