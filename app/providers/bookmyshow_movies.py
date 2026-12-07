@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from html import unescape
 from urllib.parse import urljoin
 
+import requests
+
 from app.movies import MovieCandidate
 from app.providers.public_page import PublicPageFetcher
 
@@ -61,7 +63,23 @@ class BookMyShowMovieProvider:
 
         url = self.catalogue_url(city)
 
-        response = self.page_fetcher.fetch(url)
+        try:
+            response = self.page_fetcher.fetch(url)
+        except requests.HTTPError as error:
+            status_code = (
+                error.response.status_code
+                if error.response is not None
+                else "unknown"
+            )
+            raise RuntimeError(
+                "BookMyShow rejected the movie catalogue request "
+                f"(HTTP {status_code})."
+            ) from error
+        except requests.RequestException as error:
+            raise RuntimeError(
+                "Unable to reach the BookMyShow movie catalogue "
+                f"({type(error).__name__})."
+            ) from error
 
         if response.status_code != 200:
             raise RuntimeError(
